@@ -15,7 +15,7 @@
 # the CD workflow (deploy.yml) builds without a target.
 
 # ── Build ────────────────────────────────────────────────────────────────────
-FROM node:20-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -26,7 +26,7 @@ RUN npm run build
 RUN npm prune --omit=dev
 
 # ── Shared runtime ───────────────────────────────────────────────────────────
-FROM node:20-alpine AS runtime
+FROM node:25-alpine AS runtime
 WORKDIR /app
 
 # ffmpeg backs fluent-ffmpeg (song worker). postgresql-client ships pg_dump so
