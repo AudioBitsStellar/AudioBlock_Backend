@@ -3,9 +3,13 @@ import request from 'supertest';
 
 jest.mock('../../controllers/ArtistProfileController', () => ({
   ArtistProfileController: jest.fn().mockImplementation(() => ({
-    applyForVerification: jest.fn((_req, res) => res.status(200).json({ route: 'apply-verification' })),
+    applyForVerification: jest.fn((_req, res) =>
+      res.status(200).json({ route: 'apply-verification' }),
+    ),
     getMyVerification: jest.fn((_req, res) => res.status(200).json({ route: 'my-verification' })),
-    getVerificationBadge: jest.fn((_req, res) => res.status(200).json({ route: 'verification-badge' })),
+    getVerificationBadge: jest.fn((_req, res) =>
+      res.status(200).json({ route: 'verification-badge' }),
+    ),
     updateProfile: jest.fn((_req, res) => res.status(200).json({ route: 'update-profile' })),
   })),
 }));
@@ -17,30 +21,54 @@ jest.mock('../../controllers/ArtistOnChainController', () => ({
   })),
 }));
 jest.mock('../../controllers/ArtistMetadataController', () => ({
-  getMetadata: jest.fn((_req, res) => res.status(200).json({ route: 'metadata' })),
+  ArtistMetadataController: {
+    getMetadata: jest.fn((_req, res) => res.status(200).json({ route: 'metadata' })),
+  },
 }));
 jest.mock('../../controllers/SongController', () => ({
-  getArtistStats: jest.fn((_req, res) => res.status(200).json({ route: 'stats' })),
+  SongController: {
+    getArtistStats: jest.fn((_req, res) => res.status(200).json({ route: 'stats' })),
+  },
 }));
 jest.mock('../../controllers/ArtistAnalyticsController', () => ({
-  exportCsv: jest.fn((_req, res) => res.status(200).json({ route: 'analytics-export' })),
+  ArtistAnalyticsController: {
+    exportCsv: jest.fn((_req, res) => res.status(200).json({ route: 'analytics-export' })),
+  },
 }));
 jest.mock('../../middlewares/authMiddleware', () => {
-  const guard = (req: any, res: any, next: any) => (req.header('authorization') ? next() : res.sendStatus(401));
+  const guard = (req: any, res: any, next: any) =>
+    req.header('authorization') ? next() : res.sendStatus(401);
   return {
     authArtistMiddleware: guard,
     requireArtistAndVerified: guard,
     optionalAuth: (_req: any, _res: any, next: any) => next(),
   };
 });
-jest.mock('../../middlewares/validate', () => ({
-  validateDTO: () => (_req: any, _res: any, next: any) => next(),
+// Validation failures go through the error logger, which dedups via Redis.
+jest.mock('../../config/redis', () => ({
+  __esModule: true,
+  default: { incr: jest.fn().mockResolvedValue(1), expire: jest.fn() },
+}));
+jest.mock('../../config/logger', () => ({
+  __esModule: true,
+  default: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 jest.mock('../../middlewares/upload', () => ({
   upload: { fields: () => (_req: any, _res: any, next: any) => next() },
 }));
 
 import routes from '../artistRoutes';
+
+const validBodies = {
+  apply: {
+    displayNameProof: 'Official artist page',
+    socialLinks: ['https://example.com/artist'],
+    musicLinks: ['https://example.com/music'],
+  },
+  connect: { stellarPublicKey: `G${'A'.repeat(55)}` },
+  prepare: { cid: 'bafybeigdyrzt' },
+  submit: { signedXdr: 'AAAA' },
+};
 
 const app = express();
 app.use(express.json());
@@ -75,19 +103,52 @@ describe('artist routes', () => {
 
   it('dispatches authenticated workflow and profile requests to their controllers', async () => {
     const cases = [
-      ['post', '/api/artists/verify/apply', 'apply-verification'],
-      ['get', '/api/artists/verify/me', 'my-verification'],
-      ['get', '/api/artists/analytics/export', 'analytics-export'],
-      ['patch', '/api/artists/update-profile', 'update-profile'],
-      ['post', '/api/artists/onchain/connect-wallet', 'connect-wallet'],
-      ['post', '/api/artists/onchain/prepare-setup', 'prepare-setup'],
-      ['post', '/api/artists/onchain/submit-setup', 'submit-setup'],
+      ['post', '/api/artists/verify/apply', 'apply-verification', validBodies.apply],
+      ['get', '/api/artists/verify/me', 'my-verification', undefined],
+      ['get', '/api/artists/analytics/export', 'analytics-export', undefined],
+      ['patch', '/api/artists/update-profile', 'update-profile', undefined],
+      ['post', '/api/artists/onchain/connect-wallet', 'connect-wallet', validBodies.connect],
+      ['post', '/api/artists/onchain/prepare-setup', 'prepare-setup', validBodies.prepare],
+      ['post', '/api/artists/onchain/submit-setup', 'submit-setup', validBodies.submit],
     ] as const;
-    for (const [method, path, route] of cases) {
-      const response = await request(app)[method](path).set('authorization', 'Bearer test');
+    for (const [method, path, route, body] of cases) {
+      const pending = request(app)[method](path).set('authorization', 'Bearer test');
+      const response = await (body ? pending.send(body) : pending);
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ route });
     }
+  });
+
+  it('rejects empty bodies on every validated endpoint before reaching the controller', async () => {
+    const paths = [
+      '/api/artists/verify/apply',
+      '/api/artists/onchain/connect-wallet',
+      '/api/artists/onchain/prepare-setup',
+      '/api/artists/onchain/submit-setup',
+    ];
+    for (const path of paths) {
+      const response = await request(app).post(path).set('authorization', 'Bearer test').send({});
+      expect(response.status).toBe(400);
+      expect(response.body.route).toBeUndefined();
+    }
+  });
+
+  it('rejects a malformed Stellar public key on connect-wallet', async () => {
+    const response = await request(app)
+      .post('/api/artists/onchain/connect-wallet')
+      .set('authorization', 'Bearer test')
+      .send({ stellarPublicKey: 'not-a-stellar-key' });
+    expect(response.status).toBe(400);
+    expect(response.body.route).toBeUndefined();
+  });
+
+  it('rejects verification applications with non-http links', async () => {
+    const response = await request(app)
+      .post('/api/artists/verify/apply')
+      .set('authorization', 'Bearer test')
+      .send({ ...validBodies.apply, socialLinks: ['ftp://example.com/artist'] });
+    expect(response.status).toBe(400);
+    expect(response.body.route).toBeUndefined();
   });
 
   it('does not match an unknown artist subroute', async () => {

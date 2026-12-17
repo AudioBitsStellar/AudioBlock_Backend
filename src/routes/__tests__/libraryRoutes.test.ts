@@ -24,7 +24,9 @@ describe('library routes', () => {
   });
 
   it('routes authenticated requests to the matching controller methods', async () => {
-    const library = await request(app).get('/api/users/me/library').set('authorization', 'Bearer test');
+    const library = await request(app)
+      .get('/api/users/me/library')
+      .set('authorization', 'Bearer test');
     const collections = await request(app)
       .get('/api/users/me/library/collections')
       .set('authorization', 'Bearer test');
@@ -36,6 +38,9 @@ describe('library routes', () => {
   });
 
   it('returns 404 for an unsupported library subroute', async () => {
-    expect((await request(app).get('/api/users/me/library/unknown').set('authorization', 'Bearer test')).status).toBe(404);
+    expect(
+      (await request(app).get('/api/users/me/library/unknown').set('authorization', 'Bearer test'))
+        .status,
+    ).toBe(404);
   });
 });

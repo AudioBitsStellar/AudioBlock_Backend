@@ -3,8 +3,12 @@ import request from 'supertest';
 
 jest.mock('../../controllers/CommentReactionController', () => ({
   CommentReactionController: jest.fn().mockImplementation(() => ({
-    getReactions: jest.fn((req, res) => res.status(200).json({ action: 'list', id: req.params.id })),
-    toggleReaction: jest.fn((req, res) => res.status(200).json({ action: 'toggle', id: req.params.id })),
+    getReactions: jest.fn((req, res) =>
+      res.status(200).json({ action: 'list', id: req.params.id }),
+    ),
+    toggleReaction: jest.fn((req, res) =>
+      res.status(200).json({ action: 'toggle', id: req.params.id }),
+    ),
   })),
 }));
 jest.mock('../../middlewares/authMiddleware', () => ({
