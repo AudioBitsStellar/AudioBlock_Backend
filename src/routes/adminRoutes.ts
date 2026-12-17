@@ -13,6 +13,7 @@ import { ResolveReportDTO } from '../dtos/ReportSongDTO';
 import { ResolveCommentReportDTO } from '../dtos/ReportCommentDTO';
 import { SupportController } from '../controllers/SupportController';
 import { SetPayoutHoldDTO } from '../dtos/SetPayoutHoldDTO';
+import { adminAuditMiddleware } from '../middlewares/adminAuditMiddleware';
 
 const router = Router();
 
