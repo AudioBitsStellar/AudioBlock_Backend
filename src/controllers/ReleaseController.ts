@@ -82,14 +82,6 @@ export class ReleaseController {
     }
   };
 
-  /** POST /api/releases/:id/publish — manually publish a release immediately (Issue #423). */
-  static publish = async (req: Request, res: Response) => {
-    try {
-      const releaseId = req.params.id as string;
-      const artistId = (req as any).user.id as string;
-
-      const release = await releaseService.publish(releaseId, artistId);
-      return res.status(200).json({ success: true, data: release });
   /**
    * Pre-save an upcoming release (Issue #424).
    * POST /api/releases/:id/presave — records interest before publish.
