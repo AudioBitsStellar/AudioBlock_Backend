@@ -50,7 +50,7 @@ describe('oembedRoutes', () => {
     expect(res.headers.etag).toBeDefined();
   });
 
-  it('returns 304 without invoking the body again semantics when If-None-Match matches', async () => {
+  it('returns 304 with an empty body when If-None-Match matches', async () => {
     const first = await request(app).get('/api/oembed').query({ url: 'x' });
     const second = await request(app)
       .get('/api/oembed')
@@ -61,7 +61,7 @@ describe('oembedRoutes', () => {
     expect(second.text).toBe('');
   });
 
-  it('lets controller error responses (e.g. 404) pass through uncached by the ETag layer', async () => {
+  it('passes controller error responses (e.g. 404) through', async () => {
     getOEmbed.mockImplementationOnce((_req: any, res: any) =>
       res.status(404).json({ success: false, message: 'not found' }),
     );
