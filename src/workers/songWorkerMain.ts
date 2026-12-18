@@ -18,7 +18,7 @@ import {
   startRoleHealthServer,
 } from '../utils/roleHealthServer';
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
   await AppDataSource.initialize();
 
   // Bind health before the queue work so a container that cannot start its
@@ -49,7 +49,9 @@ async function main(): Promise<void> {
   logger.info('Standalone song worker started');
 }
 
-main().catch((err) => {
-  logger.error({ err }, 'Standalone song worker startup failed');
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    logger.error({ err }, 'Standalone song worker startup failed');
+    process.exit(1);
+  });
+}
