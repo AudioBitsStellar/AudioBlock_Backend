@@ -5,11 +5,11 @@ import { requireAuth } from '../middlewares/authMiddleware';
 const router = Router();
 const controller = new FanPerkController();
 
-// Public: list visible perks for an artist
-router.get('/artists/:artistId/perks', controller.listPerks);
-
 // Artist: list own perks (including hidden)
 router.get('/artists/me/perks', requireAuth, controller.listMyPerks);
+
+// Public: list visible perks for an artist (must stay after /artists/me/perks)
+router.get('/artists/:artistId/perks', controller.listPerks);
 
 // Artist: create a perk
 router.post('/artists/me/perks', requireAuth, controller.createPerk);
