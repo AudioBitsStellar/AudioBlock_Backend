@@ -771,6 +771,11 @@ npm run dev
 | `npm run env:check`                                   | Checks that `.env.example` stays in sync with `src/config/env.ts` and that every documented key is read by the code (strict)   |
 | `npm run env:check:strict`                            | Same as `env:check` (kept for explicitness)                                                                                     |
 
+Unit tests live under `src/__tests__/` and mirror the `src/` tree (controllers,
+services, routes, workers). External clients (DB, Redis, RabbitMQ, S3, chain
+RPCs) are mocked at the module boundary; see the existing `*.test.ts` files
+for the established patterns.
+
 ## Troubleshooting
 
 Operational runbooks and troubleshooting guides for common incidents and failure modes:
