@@ -1,4 +1,4 @@
-import { validateOrReject } from 'class-validator';
+import { validate } from 'class-validator';
 import { UpdateArtistProfileDTO } from '../dtos/UpdateArtistProfileDTO';
 import { ArtistProfileService } from '../services/ArtistProfileService';
 import { handleError } from '../utils/helpers';
@@ -7,6 +7,7 @@ import { Request, Response } from 'express';
 import fs from 'fs';
 import { HTTP_STATUS } from '../config/constants';
 import { routeParam } from '../utils/routeParams';
+import { formatValidationErrors } from '../middlewares/validate';
 
 export class ArtistProfileController {
   private artistProfileService: ArtistProfileService;
@@ -31,7 +32,13 @@ export class ArtistProfileController {
       });
 
       // validate DTO
-      await validateOrReject(dto);
+      const validationErrors = await validate(dto);
+      if (validationErrors.length > 0) {
+        throw AppError.validation(
+          'Validation failed',
+          formatValidationErrors(validationErrors),
+        );
+      }
       const updatedProfile = await this.artistProfileService.updateArtistProfile(userId, dto);
       return res.status(200).json({ success: true, data: updatedProfile });
     } catch (error) {
