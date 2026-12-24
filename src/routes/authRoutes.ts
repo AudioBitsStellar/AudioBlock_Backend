@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { NextFunction, Request, Response, Router } from 'express';
 import { AuthController } from '../controllers/AuthController';
 import { privyMfaController } from '../controllers/PrivyMfaController';
 import { requireAuth } from '../middlewares/authMiddleware';
@@ -28,7 +28,7 @@ const closedBeta = isClosedBetaEnabled();
 // ENABLE_LEGACY_EVM_AUTH=true (Issue #809).
 router.get('/nonce/:email', requireLegacyEvmAuth, nonceRateLimiter, authController.getUserNonce);
 
-function maybeClosedBetaGate(req: Request, res: Response, next: Function): void {
+function closedBetaGate(req: Request, res: Response, next: NextFunction): void {
   if (closedBeta) {
     const allowlist: string[] = (process.env.CLOSED_BETA_ALLOWLIST || '')
       .split(',')
@@ -36,22 +36,30 @@ function maybeClosedBetaGate(req: Request, res: Response, next: Function): void 
       .filter((s) => s.length > 0);
     const email = req.body?.email || req.params?.email || '';
     const isAllowed = allowlist.some((pattern) => {
-      if (pattern.includes('*')) return new RegExp('^' + pattern.replace(/\*/g, '.*') + '$').test(email);
+      if (pattern.includes('*'))
+        return new RegExp('^' + pattern.replace(/\*/g, '.*') + '$').test(email);
       return email === pattern || email.endsWith('@' + pattern);
     });
     if (!isAllowed) {
-      return res.status(403).json({
+      res.status(403).json({
         success: false,
         message:
           'Closed beta is active. Signups are currently closed. Contact an admin to be added to the allowlist.',
         type: 'CLOSED_BETA_ACTIVE',
       });
+      return;
     }
   }
   next();
 }
 
-router.post('/register', requireLegacyEvmAuth, closedBetaGate, authRateLimiter, authController.register);
+router.post(
+  '/register',
+  requireLegacyEvmAuth,
+  closedBetaGate,
+  authRateLimiter,
+  authController.register,
+);
 router.post(
   '/register-listener',
   requireLegacyEvmAuth,
