@@ -193,7 +193,21 @@ await queueManager.addJob('send_email', {
 
 ---
 
-## 5. Development Tips, Testing & Troubleshooting
+## 5. On-Chain Relay Pattern (`SorobanService`)
+
+The backend never holds an artist's Stellar secret key. Every on-chain write uses a three-step client-signs, backend-relays flow implemented in `SorobanService` (`src/services/Soroban/SorobanService.ts`):
+
+1. **Prepare (`SorobanService.prepareInvocation`)**: Given the artist's public key, target contract, and method/arguments, the backend loads the account, builds the contract call, simulates/assembles it via Soroban RPC, and returns the unsigned transaction XDR (`{ xdr, inclusionFee }`).
+2. **Sign (client wallet)**: The client signs the returned XDR with the artist's wallet (e.g., Freighter). Because the artist's address is both the fee source and the authorized caller, one signature suffices.
+3. **Submit (`SorobanService.submitSignedTransaction`)**: The client sends the signed XDR back to the submit endpoint, which relays it to Soroban RPC, polls `getTransaction` until confirmed, and decodes the contract return value.
+
+Canonical route flows:
+- **Artist setup**: `POST /api/artists/onchain/prepare-setup` → wallet sign → `POST /api/artists/onchain/submit-setup` (`src/routes/ArtistRoutes.ts`)
+- **Song minting**: `POST /api/songs/:id/onchain/prepare-mint` → wallet sign → `POST /api/songs/:id/onchain/submit-mint` (`src/routes/SongRoutes.ts`)
+
+---
+
+## 6. Development Tips, Testing & Troubleshooting
 
 ### Debugging with VS Code
 
